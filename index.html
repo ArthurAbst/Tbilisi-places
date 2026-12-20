@@ -261,6 +261,35 @@
     font-size:11.5px; color:#8a725a;
   }
 
+  .carousel .track img{ cursor:zoom-in; }
+
+  /* ---------- Lightbox ---------- */
+  .lb{
+    position:fixed; inset:0; z-index:2000;
+    background:rgba(14,9,6,.96);
+    display:none; flex-direction:column;
+    touch-action:pan-y;
+  }
+  .lb.open{ display:flex; }
+  .lb-top{
+    display:flex; align-items:center; gap:12px;
+    padding:12px 14px; color:var(--cream);
+    font-family:'Space Mono', monospace; font-size:13px;
+  }
+  .lb-title{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-btn{
+    width:44px; height:44px; border-radius:50%;
+    border:1px solid var(--line); background:rgba(255,255,255,.06);
+    color:#fff; font-size:22px; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .lb-btn:hover{ background:rgba(255,255,255,.16); }
+  .lb-stage{ flex:1; position:relative; display:flex; align-items:center; justify-content:center; min-height:0; }
+  .lb-stage img{ max-width:100%; max-height:100%; object-fit:contain; display:block; user-select:none; -webkit-user-drag:none; }
+  .lb-stage .lb-btn{ position:absolute; top:50%; transform:translateY(-50%); background:rgba(20,12,8,.6); }
+  .lb-prev{ left:10px; } .lb-next{ right:10px; }
+  .lb-count{ text-align:center; color:#a68e6e; font-family:'Space Mono', monospace; font-size:12px; padding:10px 0 16px; }
+
   @media (max-width:600px){
     header{padding:36px 16px 22px;}
     .grid{grid-template-columns:1fr;}
@@ -273,7 +302,7 @@
 <header>
   <div class="eyebrow">Личная подборка · Тбилиси</div>
   <h1>Кофейный <em>паспорт</em><br>по Тбилиси</h1>
-  <p class="sub">10 проверенных кофеен и кафе. Тапни на карту или карточку, чтобы посмотреть место, а стрелками на фото — полистать превью.</p>
+  <p class="sub">10 проверенных кофеен и кафе. Тапни на карточку, чтобы найти место на карте. Стрелками листай фото, тапом по фото открывай его целиком.</p>
   <div class="share-row">
     <button class="btn primary" id="shareBtn">⤴ Скопировать ссылку</button>
     <a class="btn" href="#grid">☰ Все места</a>
@@ -291,6 +320,19 @@
   <div class="grid" id="cardGrid"></div>
 
   <footer>сделано для тех, кто выбирает кофейню по вайбу, а не по адресу</footer>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Фото">
+  <div class="lb-top">
+    <div class="lb-title" id="lbTitle"></div>
+    <button class="lb-btn" id="lbClose" aria-label="Закрыть">×</button>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <button class="lb-btn lb-prev" id="lbPrev" aria-label="Предыдущее фото">‹</button>
+    <img id="lbImg" alt="">
+    <button class="lb-btn lb-next" id="lbNext" aria-label="Следующее фото">›</button>
+  </div>
+  <div class="lb-count" id="lbCount"></div>
 </div>
 
 <script>
@@ -428,14 +470,17 @@ const spots = [
 ];
 
 // Build full photo URLs
-spots.forEach(s => { s.photoUrls = s.photos.map(p => `https://lh3.googleusercontent.com/${p}=w800-h600-k-no`); });
+spots.forEach(s => {
+  s.photoUrls = s.photos.map(p => `https://lh3.googleusercontent.com/${p}=w800-h600-k-no`);
+  s.fullUrls  = s.photos.map(p => `https://lh3.googleusercontent.com/${p}=w2048-h2048-k-no`);
+});
 
 // ---------- Carousel state ----------
 const cardIndex = spots.map(() => 0);
 const popupIndex = spots.map(() => 0);
 
 function carouselHTML(i, photos, prefix){
-  const imgs = photos.map(u => `<img src="${u}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.classList.add('broken')">`).join('');
+  const imgs = photos.map((u, d) => `<img src="${u}" alt="" data-d="${d}" loading="lazy" referrerpolicy="no-referrer" onerror="this.classList.add('broken')">`).join('');
   const dots = photos.map((_,d) => `<span class="${d===0?'on':''}"></span>`).join('');
   return `
     <div class="carousel" data-idx="${i}" data-prefix="${prefix}">
@@ -494,6 +539,7 @@ const markers = spots.map((s, i) => {
     </div>
   `);
   m.on('popupopen', () => {
+    popupIndex[i] = 0; // popup HTML is rebuilt at photo 1 every time it opens
     const el = document.querySelector(`.popup-carousel .carousel[data-idx="${i}"][data-prefix="pop"]`);
     if(el) wireCarousel(el, i, popupIndex);
   });
@@ -503,9 +549,6 @@ const markers = spots.map((s, i) => {
 
 function highlight(i){
   markers.forEach((m, idx) => m.setIcon(makeIcon(idx===i)));
-  document.querySelectorAll('.card').forEach(c => c.classList.remove('is-active'));
-  const card = document.querySelector(`.card[data-i="${i}"]`);
-  if(card){ card.scrollIntoView({behavior:'smooth', block:'center'}); }
 }
 
 function flyTo(i){
@@ -537,11 +580,81 @@ grid.innerHTML = spots.map((s, i) => `
 
 grid.querySelectorAll('.card').forEach(card => {
   const i = parseInt(card.dataset.i, 10);
-  card.addEventListener('click', (e) => { if(!e.target.closest('.arrow')) flyTo(i); });
+  card.addEventListener('click', (e) => { if(!e.target.closest('.carousel')) flyTo(i); });
   card.addEventListener('keypress', (e) => { if(e.key === 'Enter') flyTo(i); });
   const carEl = card.querySelector('.carousel[data-prefix="card"]');
   if(carEl) wireCarousel(carEl, i, cardIndex);
 });
+
+// ---------- Lightbox ----------
+const lb = document.getElementById('lb');
+const lbImg = document.getElementById('lbImg');
+let lbSpot = 0, lbIdx = 0, lbOpen = false;
+
+function lbShow(){
+  const s = spots[lbSpot], n = s.fullUrls.length;
+  lbImg.src = s.photoUrls[lbIdx];             // preview at once
+  const full = new Image();
+  const want = s.fullUrls[lbIdx];
+  full.onload = () => { if(lbImg.dataset.want === want) lbImg.src = want; };
+  lbImg.dataset.want = want;
+  full.referrerPolicy = 'no-referrer';
+  full.src = want;
+  document.getElementById('lbTitle').textContent = s.name;
+  document.getElementById('lbCount').textContent = `${lbIdx + 1} / ${n}`;
+}
+function lbStep(dir){
+  const n = spots[lbSpot].fullUrls.length;
+  lbIdx = (lbIdx + dir + n) % n;
+  lbShow();
+}
+function lbOpenAt(i, d){
+  lbSpot = i; lbIdx = d;
+  lbShow();
+  lb.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if(!lbOpen){ lbOpen = true; try{ history.pushState({lb:1}, ''); }catch(e){} }
+}
+function lbHide(){
+  if(!lbOpen) return;
+  lbOpen = false;
+  lb.classList.remove('open');
+  document.body.style.overflow = '';
+}
+function lbClose(){
+  if(!lbOpen) return;
+  if(history.state && history.state.lb){ history.back(); } else { lbHide(); }
+}
+window.addEventListener('popstate', lbHide);   // phone "back" closes the photo
+
+// capture phase: catches taps on photos in cards and in map popups
+document.addEventListener('click', (e) => {
+  const img = e.target.closest('.carousel .track img');
+  if(!img) return;
+  e.stopPropagation(); e.preventDefault();
+  const i = parseInt(img.closest('.carousel').dataset.idx, 10);
+  lbOpenAt(i, parseInt(img.dataset.d, 10) || 0);
+}, true);
+
+document.getElementById('lbClose').addEventListener('click', lbClose);
+document.getElementById('lbPrev').addEventListener('click', (e) => { e.stopPropagation(); lbStep(-1); });
+document.getElementById('lbNext').addEventListener('click', (e) => { e.stopPropagation(); lbStep(1); });
+document.getElementById('lbStage').addEventListener('click', (e) => { if(e.target.id === 'lbStage') lbClose(); });
+document.addEventListener('keydown', (e) => {
+  if(!lbOpen) return;
+  if(e.key === 'Escape') lbClose();
+  else if(e.key === 'ArrowLeft') lbStep(-1);
+  else if(e.key === 'ArrowRight') lbStep(1);
+});
+let tx = null, ty = null;
+lb.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, {passive:true});
+lb.addEventListener('touchend', (e) => {
+  if(tx === null) return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) lbStep(dx < 0 ? 1 : -1);
+  else if(dy > 90 && Math.abs(dy) > Math.abs(dx)) lbClose();   // swipe down closes
+  tx = ty = null;
+}, {passive:true});
 
 // ---------- Share ----------
 document.getElementById('shareBtn').addEventListener('click', async () => {
