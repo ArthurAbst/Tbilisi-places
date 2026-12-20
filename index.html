@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кофейный паспорт Тбилиси</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --bg:#20140d;
+    --bg-soft:#2b1c13;
+    --card:#faf1e2;
+    --ink:#2b1c13;
+    --ink-soft:#5c4433;
+    --cream:#f2e3c9;
+    --accent:#c1602c;
+    --accent-soft:#e6a86a;
+    --sage:#7c8f6a;
+    --line: rgba(242,227,201,.14);
+    --shadow: 0 18px 40px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, #3a2417 0%, transparent 55%),
+      var(--bg);
+    color:var(--cream);
+    font-family:'Work Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1160px;margin:0 auto;padding:0 20px 60px;}
+
+  /* ---------- Header ---------- */
+  header{
+    padding:48px 20px 28px;
+    text-align:center;
+    position:relative;
+    overflow:hidden;
+  }
+  header::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image:
+      radial-gradient(circle at 12% 30%, rgba(193,96,44,.16) 0, transparent 40%),
+      radial-gradient(circle at 88% 15%, rgba(124,143,106,.14) 0, transparent 35%);
+    pointer-events:none;
+  }
+  .eyebrow{
+    font-family:'Space Mono', monospace;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    font-size:12px;
+    color:var(--accent-soft);
+    margin-bottom:14px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:clamp(34px, 6vw, 58px);
+    line-height:1.03;
+    margin:0 0 14px;
+    letter-spacing:-0.01em;
+  }
+  h1 em{
+    font-style:italic;
+    color:var(--accent-soft);
+    font-weight:400;
+  }
+  .sub{
+    max-width:520px;
+    margin:0 auto;
+    color:#cbb79c;
+    font-size:15.5px;
+    line-height:1.6;
+  }
+  .share-row{
+    display:flex; gap:10px; justify-content:center; margin-top:24px; flex-wrap:wrap;
+  }
+  .btn{
+    font-family:'Space Mono', monospace;
+    font-size:12.5px;
+    letter-spacing:.03em;
+    text-decoration:none;
+    color:var(--cream);
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.03);
+    padding:10px 16px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:all .15s ease;
+    display:inline-flex; align-items:center; gap:7px;
+  }
+  .btn:hover{ border-color:var(--accent-soft); background:rgba(193,96,44,.15); }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:#241407; font-weight:700;}
+  .btn.primary:hover{ background:var(--accent-soft); }
+
+  /* ---------- Map ---------- */
+  .map-shell{
+    position:relative;
+    border-radius:22px;
+    overflow:hidden;
+    box-shadow:var(--shadow);
+    border:1px solid var(--line);
+    margin:8px 0 46px;
+  }
+  #map{ height:min(58vh, 520px); width:100%; background:#e7ded0; }
+  .map-caption{
+    position:absolute; left:16px; bottom:16px; z-index:500;
+    font-family:'Space Mono', monospace;
+    font-size:11.5px;
+    color:var(--cream);
+    background:rgba(32,20,13,.72);
+    backdrop-filter:blur(6px);
+    padding:8px 12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+  }
+  .leaflet-popup-content-wrapper{
+    background:var(--card); color:var(--ink);
+    border-radius:14px;
+  }
+  .leaflet-popup-content{ margin:12px; }
+  .leaflet-popup-tip{ background:var(--card); }
+  .popup-card{ width:220px; }
+  .popup-card h4{ font-family:'Fraunces',serif; margin:8px 0 4px; font-size:17px;}
+  .popup-card p{ margin:0; font-size:12.5px; color:var(--ink-soft); line-height:1.4;}
+
+  .stop-pin{
+    width:34px; height:34px;
+    border-radius:50% 50% 50% 0;
+    background:var(--accent);
+    border:2px solid var(--cream);
+    transform:rotate(-45deg);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 10px rgba(0,0,0,.4);
+  }
+  .stop-pin span{ transform:rotate(45deg); font-size:15px; }
+  .stop-pin.active{ background:var(--sage); }
+
+  /* ---------- Carousel (shared: cards + popups) ---------- */
+  .carousel{ position:relative; height:100%; overflow:hidden; background:#00000022; }
+  .carousel .track{ display:flex; height:100%; transition:transform .32s ease; }
+  .carousel .track img{ flex:0 0 100%; width:100%; height:100%; object-fit:cover; display:block; }
+  .carousel .track img.broken{ visibility:hidden; }
+  .carousel{ background:linear-gradient(135deg,#3a2417,#5c4433); }
+  .carousel .arrow{
+    position:absolute; top:50%; transform:translateY(-50%);
+    width:28px; height:28px; border-radius:50%;
+    background:rgba(20,12,8,.55); color:#fff; border:none;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:14px; z-index:5;
+    opacity:0; transition:opacity .15s ease, background .15s ease;
+  }
+  .carousel:hover .arrow{ opacity:1; }
+  .carousel .arrow:hover{ background:rgba(20,12,8,.85); }
+  .carousel .arrow.prev{ left:8px; }
+  .carousel .arrow.next{ right:8px; }
+  .carousel .dots{
+    position:absolute; bottom:8px; left:0; right:0;
+    display:flex; justify-content:center; gap:5px; z-index:5;
+  }
+  .carousel .dots span{
+    width:5px; height:5px; border-radius:50%;
+    background:rgba(255,255,255,.45);
+    transition:background .15s ease, transform .15s ease;
+  }
+  .carousel .dots span.on{ background:#fff; transform:scale(1.3); }
+  .popup-carousel .carousel{ height:130px; border-radius:8px; }
+  .popup-carousel .arrow{ opacity:1; width:22px; height:22px; font-size:12px; }
+
+  /* ---------- Section label ---------- */
+  .section-label{
+    display:flex; align-items:baseline; gap:14px; margin:0 0 22px;
+    font-family:'Space Mono', monospace; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:#a68e6e;
+  }
+  .section-label::after{ content:""; flex:1; height:1px; background:var(--line); }
+
+  /* ---------- Cards grid ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(270px, 1fr));
+    gap:22px;
+  }
+  .card{
+    background:var(--card);
+    color:var(--ink);
+    border-radius:18px;
+    overflow:hidden;
+    position:relative;
+    box-shadow:var(--shadow);
+    cursor:pointer;
+    transition:transform .18s ease, box-shadow .18s ease;
+    display:flex; flex-direction:column;
+  }
+  .card:hover{ transform:translateY(-4px); box-shadow:0 22px 46px rgba(0,0,0,.45); }
+  .card:focus-visible{ outline:3px solid var(--accent-soft); outline-offset:2px; }
+  .card .photo-wrap{ position:relative; height:170px; }
+  .num{
+    position:absolute; top:10px; left:10px;
+    font-family:'Space Mono', monospace;
+    font-size:11px; color:var(--cream);
+    background:rgba(32,20,13,.6);
+    padding:3px 9px; border-radius:999px;
+    backdrop-filter:blur(4px);
+    z-index:6;
+  }
+  .stamp{
+    position:absolute; bottom:-16px; right:14px;
+    width:64px; height:64px;
+    border-radius:50%;
+    background:var(--card);
+    border:2px dashed var(--ink-soft);
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    transform:rotate(-8deg);
+    box-shadow:0 6px 14px rgba(0,0,0,.35);
+    z-index:6;
+  }
+  .stamp .ic{ font-size:20px; line-height:1; }
+  .card-body{ padding:26px 18px 20px; flex:1; display:flex; flex-direction:column; }
+  .card-body h3{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:21px;
+    margin:0 0 4px;
+    letter-spacing:-.01em;
+  }
+  .tag{
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    color:var(--accent);
+    letter-spacing:.03em;
+    margin-bottom:10px;
+    display:inline-block;
+  }
+  .card-body p{
+    font-size:14px; line-height:1.55; color:var(--ink-soft);
+    margin:0 0 16px;
+  }
+  .card-actions{ display:flex; gap:8px; margin-top:auto; padding-top:14px; }
+  .mini-btn{
+    font-family:'Space Mono', monospace;
+    font-size:11.5px;
+    text-decoration:none;
+    color:var(--ink);
+    border:1px solid rgba(43,28,19,.18);
+    padding:7px 11px;
+    border-radius:999px;
+    transition:all .15s ease;
+  }
+  .mini-btn:hover{ background:var(--ink); color:var(--card); }
+
+  footer{
+    text-align:center; margin-top:50px;
+    font-family:'Space Mono', monospace;
+    font-size:11.5px; color:#8a725a;
+  }
+
+  @media (max-width:600px){
+    header{padding:36px 16px 22px;}
+    .grid{grid-template-columns:1fr;}
+    .carousel .arrow{ opacity:1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Личная подборка · Тбилиси</div>
+  <h1>Кофейный <em>паспорт</em><br>по Тбилиси</h1>
+  <p class="sub">10 проверенных кофеен и кафе. Тапни на карту или карточку, чтобы посмотреть место, а стрелками на фото — полистать превью.</p>
+  <div class="share-row">
+    <button class="btn primary" id="shareBtn">⤴ Скопировать ссылку</button>
+    <a class="btn" href="#grid">☰ Все места</a>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="map-shell">
+    <div id="map"></div>
+    <div class="map-caption">10 точек · тапни маркер для превью</div>
+  </div>
+
+  <div class="section-label" id="grid">Список остановок</div>
+  <div class="grid" id="cardGrid"></div>
+
+  <footer>сделано для тех, кто выбирает кофейню по вайбу, а не по адресу</footer>
+</div>
+
+<script>
+const spots = [
+  {
+    name:"OKRO Coffee Roastery and Bakery",
+    lat:41.7094078, lng:44.7820775,
+    icon:"🥐", tag:"Пекарня-ростерня",
+    desc:"На части столов действует запрет на ноутбуки.",
+    photos:[
+      "gps-cs-s/ALf8eb5OAd1JpyXtf5ojjvQMNgsTTJW8aos7MVUIy33OnxTofNGSmEAR2WuF76LI_5xovbKIYZ9WOctHubWAklAXE0klFnHL0jQqn1NadMSYqdKNmgz6aarTdkavzqH2vaM_etHgg8LA3slX9UE",
+      "gps-cs-s/ALf8eb7I5xwqIyh2C0zu6Dc-_Lrw0TzFQLEjLe_iFQ2zv_c5L3opyzvd6fkYZ39LceLuaPLymKmLu_OiGg_9R4ZNkIOVSiAuWGoZ_IcUsz96uVXxs8Aqdo6wXT_s9MX-hOOr_lixpDs750QVR2DX",
+      "gps-cs-s/ALf8eb4pj6GplbJvuwjAU6UYxKUTjRQLeEe3lMxJsTpkX08z7dNCvUL6zakgqVUmXJL9VDb1b-g11uzhCbrg04jmDv3Kh2VDx9KAE32uvDoUw-R_dAn-cG6Eo6hETZuDJMMceYdakgwz0GlbCHGE",
+      "gps-cs-s/ALf8eb4INrsLMdPScQd249sDSpaCIucD31y1Mw1TS3d78mbyPM4rp_cxC9SqJqMDWSW0bzd4g8egmE7hoxJjhAvMS4H5ny9joPr6gVs6XguTA1hkyUNmR8OF9B1AP2wfIa5laJ_xPOPW5jYQrLI"
+    ],
+    maps:"https://maps.google.com/?cid=12449548270862773559"
+  },
+  {
+    name:"pulp",
+    lat:41.7059778, lng:44.7814868,
+    icon:"✋", tag:"Хэндбрю и батч-брю",
+    desc:"",
+    photos:[
+      "gps-cs-s/ALf8eb7IdZIBdEIKazK_rfLTH_NZEF5H0LXjh1fdgjLWgQ1RvTet8i3MwUWAwRyXAEBDDNhCbPtAiTLSfr9lqUain3H4pDOYzZXslBZ6wuCwFBWkMrUgX5XEwI6DZmBicgwUVqJacAW3",
+      "gps-cs-s/ALf8eb7KcUxtc39OQAvrNi5BQmrIEDKGGUg_oImbGOrjt_RpKkfjn5TXYGm_gMrU0XevZFXqnP22FTdCCE5hJeQyBBhjmhrprY_ulJIN_rAMmpx8qJXC2EG0UjWIXTD7EJ3i-i8aQ1UpBgQXn2s",
+      "gps-cs-s/ALf8eb7FzOL33lpeqdcLUkDK5JrzV4ylnQ4AY0RYZSTiYj0lAgkfUY4P7DDv2iYB5-i1UQCRVL9xlDvWYvuR7zJKsAxlUielg61nPyR_MXtagGggYxiCJ3NEH3ooHc0KkA7spoceJuegR2mf_8eK",
+      "gps-cs-s/ALf8eb6KkXd6aGj_2IzquiKRmC0PbimDfpPorU11QdxbSJ-yiFsyhfQke97td_LeKc7j_vbsSAzYLbx-hJuhlywoe0VXTZg8_SmLe1kp0B-dHE4Wjb19_-DA_Rk0eMu3Kf5TMnjGsOxL5pdfI18"
+    ],
+    maps:"https://maps.google.com/?cid=17513976783471666777"
+  },
+  {
+    name:"Auditoria",
+    lat:41.7058354, lng:44.7814223,
+    icon:"📚", tag:"Кофейня + книжный + бар",
+    desc:"Своя библиотека и книжный магазин на месте, открыто до 00:00.",
+    photos:[
+      "gps-cs-s/ALf8eb5vAryKyHXfS9MHpZdZc3OE8FLnxEueIYriadZ0T1kG3RICEkNbAOLw_ajQDud39RMYMC_YFxv76omCWkLxo-qpGpCMkpVaaEUHUHwXztMkAWMe2e83eJ0glzhTP5h4jtZ-VKq_LxNaxVYg",
+      "gps-cs-s/ALf8eb6-EAUE9VAMcUycZ41qvRBA0bwudc_RRZDEKLK7xYJow5_XlqTEMPSmgKwH5rpzw4WEqIu6Gp8QOZkj4osPgEa1UjeksHWgMtgnCdOp0v3D_XvJMozfkpahoa2R1TUMJO5azlgJYA",
+      "gps-cs-s/ALf8eb6gjkEeGaFNBNEd4_hduRI5gDqzEwNIWU3402bT7OqXHilFmhyEeBmO1n60TwZPzYeoja9BJGXfI2C4EZnQotHJ-kcyn1ylVaQRISzYgblwTuC8crgGKQSytsWa2ZB_nYy9GW_VCqetTkpD",
+      "gps-cs-s/ALf8eb7s3Z7VShoPDLUhK0uOthRDdBUdzteDCUE_R8lShQblx0VzODjDDvFdrBEmlDET8b4y8MDGZGHjMLkEiFq3GXuYiPPXCy4J6_XzX512PoTo3Z1hQv33ATCfgGYQ1HWCeoRmPuTB"
+    ],
+    maps:"https://maps.google.com/?cid=17984430480092648422"
+  },
+  {
+    name:"BNKR specialty coffee roasters",
+    lat:41.7056732, lng:44.7814234,
+    icon:"🐱", tag:"Коты в зале",
+    desc:"",
+    photos:[
+      "gps-cs-s/ALf8eb4l66AdF_o0n5tYnEt_oWVzsDUSUmvHgZyI9f8tlrj1x-616BYRttC4rQ0NwqMrbama2R3dT-GrmIOVHWuD3ZQ25QNstDzjbVtPwf2gU9TuwgHaVXuILH2Hk0_td1EicgFGlAoUxg",
+      "gps-cs-s/ALf8eb7GKuZbcWG8fpLmfWvZF0XCiECcGEP6mjBXxkp5WDzqNq8z_d3mT4IDxQuBj7A69vYvyiMj4U56WMQaAP3i1wC6qTFTBU9_RJAojtHUco2e5DY57TwCK_AZxg_6g1R5LMK3JKeh0Q",
+      "gps-cs-s/ALf8eb4Tvano_QahnATvBSKCYgdam22taQmEsaoAaFfQXstditbulnJPCWsEa19Y7MDE4CVVU8tKc2iy3McqhetUZLR3SYVv0FjwYigV8VioMyMj7zNGgeexNO4v9I_zG8CBleIXhTtQIw",
+      "gps-cs-s/ALf8eb6NfcIV2UC5_cyi5f6SCJZisxdZDIy2d5ifs19_m7DDlYXUZcUcEtiPFkjU68z6hGutmYpoa_yDQ_CyhJHi8gWYvRnnnFZ6tsSVR3a5VjndaCp06XIqwmnbfa7YNB9Kgl28a0NfK4V_V3ZL"
+    ],
+    maps:"https://maps.google.com/?cid=16308622719974550255"
+  },
+  {
+    name:"Shavi Coffee Roasters — The Original",
+    lat:41.704105, lng:44.7840165,
+    icon:"🫘", tag:"Зёрна на вынос",
+    desc:"",
+    photos:[
+      "gps-cs-s/ALf8eb7r9RKI850TDWqW4PWewwkX7Mbhuohu9ThR2_g2j6_83ovKTmWgmxL5ssXpAF9bbDon1q1UUCZdPyCDqfEEtcNoYqKv8_VNj0oVVBNVnDW7AmpTtSEgOWZ-fuiWqD8LBJ-mJ9Z7OqMekqDY",
+      "gps-cs-s/ALf8eb6cojK_HSw0IOulb1yS7jbHybYIoCbj0Q2oh44dpHE1858Ay6j3_dmt1_3DRmXypNScFs6-iAXUrbtt9JyNtvUB4MYJH7PWgwShBq2NGd8QmAq81LepXQTIzMPl7aWsCgMhzDjHqNhjF_Q",
+      "gps-cs-s/ALf8eb7cXqrEB6_G8zF4EXnIShUeIRz93vulfM2DfKYoaqS0jqAA3YA1EFIzdX5m7COH_9A9Njf4bTDuRQo0EBRVx-rB1yKmt91Z-8NT8qLR9j8rhHhL_v4KGsM50XwBcW3tm2tlHnHg9SM0WI4",
+      "gps-cs-s/ALf8eb4rlGUynkXkWwdBGrZviQSFBLmzxYp586TouLXw0RfYdiDCD9lZQrsgdj-5ssXCFgl_8fBIZKVb_SP1EiEp3P2rciXXDz9GbHKHF0nhdrEXPxdfBtUbsmCNiBFn5DXXaBz_BzznW8eRylPD"
+    ],
+    maps:"https://maps.google.com/?cid=14165057049206097268"
+  },
+  {
+    name:"Black Cup",
+    lat:41.703697, lng:44.7895344,
+    icon:"🌿", tag:"Спрятанный дворик",
+    desc:"",
+    photos:[
+      "gps-cs-s/ALf8eb6qXGXY6kO3HJmgk1wCK_X9nU6jViaGGkTFy0kAEegbx_nrcbkZTASOtazW6RKdHllu_hIG3Snzvw-RyjDkPc_LI4CJ1JvSQ16ZVGbNDXYmNABrBWxAUEci86yjYoOvYhyXVDj2AkpTbE_-",
+      "gps-cs-s/ALf8eb7PIMPMDhpXwGPkVUyILQvox4jUR8c2yEkE6XpqguXmt68JxEMjvr32PIHPT1ANGxpP0--mjzF6SCK1MCc2-LOW1Uw8z65Slzf7zPAE2otg8emZffS0T9iInjfd4K7m0z2nC4pwwvuzKftm",
+      "gps-cs-s/ALf8eb7Cd-niVGrjkUPFsQjW3P6BshB9VTmU_50v3wrSfERP7qKzziBLOck1_znOpbRJVVlN2Zj98z23dQLaMPqXqA4UABBSLcnHW12kZkTCcTCe-f3iUWBUCdDXeuHai5QB3Z4yYY0F_WsEpCbQ",
+      "gps-cs-s/ALf8eb4Yu1d9dZ43I2zPZyvlZQmZfzM08UWci0oTieKBDUhoJblvDH9CkRl7aTHJJBS8y8bJyeaR-RY0OVaX7tU3jTXHfbYaQrT-KJvtYrIi9mqwclpwJtwhWRvj88delHOR8zNaLEo"
+    ],
+    maps:"https://maps.google.com/?cid=1815210792963958711"
+  },
+  {
+    name:"Ruby Cafe",
+    lat:41.6998461, lng:44.7955965,
+    icon:"🍳", tag:"Полноценные завтраки",
+    desc:"Три варианта на выбор: грузинский, английский, континентальный.",
+    photos:[
+      "gps-cs-s/ALf8eb4Bg2FtWIXYkXflGuvQPFvzftWd0gQPRxXGhHcm1Z566wafJxywz29usm9jbTt-jmO3UQK1hmLieiaR2N94IWw-5iu32j5J99G8aBrkS88ME1IXCxfFD_1JTrBFhKD4Cj7wmZBd-ptVCr7g",
+      "gps-cs-s/ALf8eb4gHwNHPaZZ1NAd71js429vYJsV6QPZI-9D4tJhRKahWu_gAxAJi6fOClkDu87KSG7amzSHJmLwzy57ySP5dqcr2JLgolJDSEhK56Sj-1NYdL5ENYhk1kpMZbVvtqIe-UlvJnD3hf9V2vU",
+      "gps-cs-s/ALf8eb6VhVD0gZe2BsFmLn0zhUvJyxFH62zEJdLw62QPVcXSqv0QIuBN9Dymoxxe1bgoMiO_h7Zs1mxC2b2-QrLsY66pzyuIUYMHMO0L3-J-sRHhMIX3bF0GeVWamqMrqgoAWrtWpykwXW5iuvI",
+      "gps-cs-s/ALf8eb4liV7i77kU6SNvvbZfcBZwxNCyW3emuBmfYzkfH5yzYH6dN90eGl1UihXH-H7bX8_9RrunvoNX0XkqpmTrq93_jdpWdMpMyafwzZ1DLgDOThZt84GFsprxuYU0Rl-JC-AYV9Lph9678vZV"
+    ],
+    maps:"https://maps.google.com/?cid=13937168718981788839"
+  },
+  {
+    name:"BNKR Specialty roasters (Атонели)",
+    lat:41.6987103, lng:44.8032039,
+    icon:"💻", tag:"Коворкинг + кот-кафе",
+    desc:"Открыто до 00:00 каждый день.",
+    photos:[
+      "grass-cs/AL4_8WhOiZ5km9GiG0tVzyc75wozyuOl5ADIe_EFRN0EStUXyYKcrWf7AWk6RnGlhCl37hb_Wmkhk1HIRXDDnfr8flVlEXhBSPg4KLIlXhSw5En7njCVa2xVHY5qOEgLVViOTM85NmiYTQ",
+      "gps-cs-s/ALf8eb4jG6CCTgi5urJAm9rWLnY3Fd5wBfeMHxcNDD_WigPFYXTvp6pyk7Nzc_YDFonG6djx2GIOdfimOEYX6w6sF9p1Ztxs0OpHH6ZC9uQFIxOkPa_W2Vx2p4_VfnpsWmqK-uJlMG6K-UBL3FE_",
+      "gps-cs-s/ALf8eb4kbU6vgpxt3SR50XhT74v2f_xNwpCla2GtjH7KtV51y9ZD2y9UEXOnHb5qvD8Pflu-lmY8L-SWIj0aau8lXc2DSlIcvEe7jlr8Zj_9qc9K1tf_i71ITAxXF5ZOMZg5niq636rOuahOSpMi",
+      "gps-cs-s/ALf8eb4cmNnD8x8OUDwgw-nxJjfpX5yNjbpVUXLRkJWFcTQY76Lgq6i7XdZeFL-Ed5ogxAkAyXMlSwi7f8HADf-S80ZC9MC02Ph-692xnhl-q_tfKIQMCD1ZCII7Pr67FGPwxbijVAgd"
+    ],
+    maps:"https://maps.google.com/?cid=4801039702306923864"
+  },
+  {
+    name:"Eleven Window",
+    lat:41.6952304, lng:44.7932364,
+    icon:"🚡", tag:"По пути к фуникулёру",
+    desc:"На полках много книг.",
+    photos:[
+      "gps-cs-s/ALf8eb5zhHPjZrfxQS7MJq3L6LjNRyf4AqjPDZX32F-2MKzZYuVGllWZhxu6-6WmFB3BEL5IVeru9GHU1TF2BrjbzqUu7ppDN5GfPRDp0VLfzoCKSsfsh8oyVJwi8PzsJb1Sy6UtzBemHA",
+      "gps-cs-s/ALf8eb4MI69fxvLHeQgOAIBBk86EUnu2Ou47z9HWSUh_OxM6GmCyGZfTXR6WXUi8jRiAiFN-zGD0szxlDqJLkpNB3IvYcd_DJDCb_ff-U3Tc-HeUW9T33TZqQkaUrmL6EIhXn8lWPSQHtXwMUdl2",
+      "gps-cs-s/ALf8eb5W849JVhkdf0unLw7CbWQHVsAajKYFbOWFvYubiXhsNRndAGKmstXYaM55kJVzpKRC6hKYNzmU84qUD8gP05QRButztiZTVuDTAjqdtvaXKNRHEIS07dJOpKCMYsOx8i-VQJVQPmwqc9I",
+      "gps-cs-s/ALf8eb7TBgrRfus4k6-D2Q3JIBm7pkUtj2w_xpNC6l9PmI6DGsmjjSuyjges6p9czhuFg2yRbtBmM1knZZm6MrIPbaIeTtL2n0fvBUe87d7aypB6MNKZcpM1BgCmfdN3EVfalGMieAf3F8ZGJjoH"
+    ],
+    maps:"https://maps.google.com/?cid=4196346676451508628"
+  },
+  {
+    name:"Coffee Place",
+    lat:41.6898608, lng:44.8013999,
+    icon:"🏛", tag:"Историческое здание",
+    desc:"Зданию около 150 лет; из молока — только растительное.",
+    photos:[
+      "gps-cs-s/ALf8eb6LJeGOXSqTSWGdRZLzXq1qOZrh649eZoAERDzNuH1Tt_6jHf6cOIqi0zep9aw4nJLEE25kPdR3AoHvHlqJU4CjYau_sxxc8Ro8ZStOHhxkxQ5y6terYzKDBRiqI2x66vRV6W00sQ",
+      "gps-cs-s/ALf8eb5Gz3be_143xdFqf3gQ4g8M6qktB4clczYbnUPlY4Hv7NJVB5mxkRDwvd6EARSUECGOmIrnCMCxJgMwtYBJEYMf0IaKrkXVh5-O2wpzEngt3X0Rkzhia9WKErRFkanrrPBspv3anKXYAVI",
+      "gps-cs-s/ALf8eb5dnU8-LBV0Di5Q1d6OHGjY7u5v09YJPYbEpQ300qVEyQXSnPUVvkZ_sp9vwBtwUrVdyaMd0I3HIKw7Wv7xJi_-ugZ51Ls-NiF2Uju5LX0Uj1NirY-8dCvmctMbIQkUT6CR3EUU7z2EUXGO",
+      "gps-cs-s/ALf8eb6b1hGY0kSBtu2ohWpwG15E8uzygxCyVjwvynw4PX_Ha77lz9fcTBxrpgYCFSzvt3kpDnE5-61tkxdmZwJvAAe0t4izv8_KnyvBEuJfgavPdw3deCtQPIrTyvF6P0vpfLBCjVqKor_2e3ZR"
+    ],
+    maps:"https://maps.google.com/?cid=1690668854909850316"
+  }
+];
+
+// Build full photo URLs
+spots.forEach(s => { s.photoUrls = s.photos.map(p => `https://lh3.googleusercontent.com/${p}=w800-h600-k-no`); });
+
+// ---------- Carousel state ----------
+const cardIndex = spots.map(() => 0);
+const popupIndex = spots.map(() => 0);
+
+function carouselHTML(i, photos, prefix){
+  const imgs = photos.map(u => `<img src="${u}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.classList.add('broken')">`).join('');
+  const dots = photos.map((_,d) => `<span class="${d===0?'on':''}"></span>`).join('');
+  return `
+    <div class="carousel" data-idx="${i}" data-prefix="${prefix}">
+      <div class="track">${imgs}</div>
+      ${photos.length>1 ? `
+        <button class="arrow prev" data-dir="-1" aria-label="Предыдущее фото">‹</button>
+        <button class="arrow next" data-dir="1" aria-label="Следующее фото">›</button>
+        <div class="dots">${dots}</div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function moveCarousel(container, i, dir, store){
+  const n = spots[i].photoUrls.length;
+  store[i] = (store[i] + dir + n) % n;
+  const track = container.querySelector('.track');
+  track.style.transform = `translateX(-${store[i]*100}%)`;
+  container.querySelectorAll('.dots span').forEach((d, idx) => d.classList.toggle('on', idx===store[i]));
+}
+
+function wireCarousel(container, i, store){
+  container.querySelectorAll('.arrow').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moveCarousel(container, i, parseInt(btn.dataset.dir, 10), store);
+    });
+  });
+}
+
+// ---------- Map ----------
+const map = L.map('map', { scrollWheelZoom:false }).setView([41.7005, 44.7900], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  subdomains: 'abc',
+  maxZoom: 19
+}).addTo(map);
+
+function makeIcon(active){
+  return L.divIcon({
+    className:'',
+    html:`<div class="stop-pin${active?' active':''}"><span>☕</span></div>`,
+    iconSize:[34,34],
+    iconAnchor:[17,32],
+    popupAnchor:[0,-30]
+  });
+}
+
+const markers = spots.map((s, i) => {
+  const m = L.marker([s.lat, s.lng], { icon: makeIcon(false) }).addTo(map);
+  m.bindPopup(`
+    <div class="popup-card">
+      <div class="popup-carousel">${carouselHTML(i, s.photoUrls, 'pop')}</div>
+      <h4>${s.name}</h4>
+      <p>${s.tag}</p>
+    </div>
+  `);
+  m.on('popupopen', () => {
+    const el = document.querySelector(`.popup-carousel .carousel[data-idx="${i}"][data-prefix="pop"]`);
+    if(el) wireCarousel(el, i, popupIndex);
+  });
+  m.on('click', () => highlight(i));
+  return m;
+});
+
+function highlight(i){
+  markers.forEach((m, idx) => m.setIcon(makeIcon(idx===i)));
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('is-active'));
+  const card = document.querySelector(`.card[data-i="${i}"]`);
+  if(card){ card.scrollIntoView({behavior:'smooth', block:'center'}); }
+}
+
+function flyTo(i){
+  const s = spots[i];
+  map.flyTo([s.lat, s.lng], 16, { duration: 0.6 });
+  markers[i].openPopup();
+  highlight(i);
+  document.getElementById('map').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+// ---------- Cards ----------
+const grid = document.getElementById('cardGrid');
+grid.innerHTML = spots.map((s, i) => `
+  <div class="card" data-i="${i}" tabindex="0" role="button" aria-label="Показать ${s.name} на карте">
+    <div class="photo-wrap">
+      ${carouselHTML(i, s.photoUrls, 'card')}
+      <div class="stamp"><span class="ic">${s.icon}</span></div>
+    </div>
+    <div class="card-body">
+      <h3>${s.name}</h3>
+      <span class="tag">${s.tag}</span>
+      ${s.desc ? `<p>${s.desc}</p>` : ''}
+      <div class="card-actions">
+        <a class="mini-btn" href="${s.maps}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Открыть в Картах ↗</a>
+      </div>
+    </div>
+  </div>
+`).join('');
+
+grid.querySelectorAll('.card').forEach(card => {
+  const i = parseInt(card.dataset.i, 10);
+  card.addEventListener('click', (e) => { if(!e.target.closest('.arrow')) flyTo(i); });
+  card.addEventListener('keypress', (e) => { if(e.key === 'Enter') flyTo(i); });
+  const carEl = card.querySelector('.carousel[data-prefix="card"]');
+  if(carEl) wireCarousel(carEl, i, cardIndex);
+});
+
+// ---------- Share ----------
+document.getElementById('shareBtn').addEventListener('click', async () => {
+  try{
+    await navigator.clipboard.writeText(window.location.href);
+    const btn = document.getElementById('shareBtn');
+    const original = btn.innerHTML;
+    btn.innerHTML = '✓ Скопировано';
+    setTimeout(() => btn.innerHTML = original, 1600);
+  }catch(e){
+    alert('Скопируйте ссылку из адресной строки браузера');
+  }
+});
+</script>
+</body>
+</html>
