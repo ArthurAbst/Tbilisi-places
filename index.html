@@ -238,6 +238,13 @@
     margin-bottom:10px;
     display:inline-block;
   }
+  .food{
+    display:inline-flex; align-items:center; gap:6px; align-self:flex-start;
+    font-size:12.5px; font-weight:600; color:#3f4a33;
+    background:#e3e8d6; border:1px solid #c9d2b6;
+    padding:4px 10px; border-radius:999px; margin:0 0 12px;
+  }
+  .popup-card .food{ margin:6px 0 0; font-size:11.5px; padding:3px 8px; }
   .card-body p{
     font-size:14px; line-height:1.55; color:var(--ink-soft);
     margin:0 0 16px;
@@ -338,7 +345,7 @@
 <script>
 const spots = [
   {
-    name:"OKRO Coffee Roastery and Bakery",
+    name:"OKRO Coffee Roastery and Bakery", food:true,
     lat:41.7094078, lng:44.7820775,
     icon:"🥐", tag:"Пекарня-ростерня",
     desc:"На части столов действует запрет на ноутбуки.",
@@ -364,7 +371,7 @@ const spots = [
     maps:"https://maps.google.com/?cid=17513976783471666777"
   },
   {
-    name:"Auditoria",
+    name:"Auditoria", food:true,
     lat:41.7058354, lng:44.7814223,
     icon:"📚", tag:"Кофейня + книжный + бар",
     desc:"Своя библиотека и книжный магазин на месте, открыто до 00:00.",
@@ -377,7 +384,7 @@ const spots = [
     maps:"https://maps.google.com/?cid=17984430480092648422"
   },
   {
-    name:"BNKR specialty coffee roasters",
+    name:"BNKR specialty coffee roasters", food:true,
     lat:41.7056732, lng:44.7814234,
     icon:"🐱", tag:"Коты в зале",
     desc:"",
@@ -416,7 +423,7 @@ const spots = [
     maps:"https://maps.google.com/?cid=1815210792963958711"
   },
   {
-    name:"Ruby Cafe",
+    name:"Ruby Cafe", food:true,
     lat:41.6998461, lng:44.7955965,
     icon:"🍳", tag:"Полноценные завтраки",
     desc:"Три варианта на выбор: грузинский, английский, континентальный.",
@@ -429,7 +436,7 @@ const spots = [
     maps:"https://maps.google.com/?cid=13937168718981788839"
   },
   {
-    name:"BNKR Specialty roasters (Атонели)",
+    name:"BNKR Specialty roasters (Атонели)", food:true,
     lat:41.6987103, lng:44.8032039,
     icon:"💻", tag:"Коворкинг + кот-кафе",
     desc:"Открыто до 00:00 каждый день.",
@@ -536,6 +543,7 @@ const markers = spots.map((s, i) => {
       <div class="popup-carousel">${carouselHTML(i, s.photoUrls, 'pop')}</div>
       <h4>${s.name}</h4>
       <p>${s.tag}</p>
+      ${s.food ? `<span class="food">🍽 Можно поесть</span>` : ''}
     </div>
   `);
   m.on('popupopen', () => {
@@ -570,6 +578,7 @@ grid.innerHTML = spots.map((s, i) => `
     <div class="card-body">
       <h3>${s.name}</h3>
       <span class="tag">${s.tag}</span>
+      ${s.food ? `<span class="food">🍽 Можно поесть</span>` : ''}
       ${s.desc ? `<p>${s.desc}</p>` : ''}
       <div class="card-actions">
         <a class="mini-btn" href="${s.maps}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Открыть в Картах ↗</a>
